@@ -63,6 +63,7 @@ for (const account of await kis.listAccounts()) {
 | `secretStore(fileName)` | `{ read(): Promise<T\|null>, write(v): Promise<void>, remove(): void \| Promise<void> }` | **토큰** 저장 — 반드시 영속·비밀 |
 | `cacheStore(fileName, initial)` | `{ read(): T, write(v): void }` | 다시 받으면 되는 캐시(휴장일 등) — 평문이어도 됨 |
 | `tokenRevocation`(선택) | `Partial<Record<ApiBrokerId, 'reissue' \| 'throw'>>` | 만료 전 토큰이 거절될 때의 증권사별 정책 — 없으면 모두 `'reissue'`([아래](#토큰-무효화-정책--tokenrevocation)) |
+| `fetch`(선택) | `typeof fetch` | 라이브러리의 모든 HTTP 요청에 쓸 구현(WebView 네이티브 HTTP 등) — 없으면 `globalThis.fetch`. 제한 시간용 `signal`을 무시하는 구현이면 제한 시간이 듣지 않는다 |
 
 ### 자격증명 필드
 

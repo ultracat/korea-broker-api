@@ -36,3 +36,10 @@ test("package.json exports['./stores']가 /util과 같은 모양이다", () => {
   });
   assert.deepEqual(pkg.typesVersions['*'].stores, ['dist/stores/index.d.ts']);
 });
+
+test("src 안에서 전역 fetch를 직접 부르는 곳은 주입 지점(util/fetchWithTimeout.ts) 한 곳뿐이다", () => {
+  const direct = walk(SRC)
+    .filter((f) => /\bglobalThis\.fetch\(|(?<![.\w])fetch\(/.test(fs.readFileSync(f, 'utf8').replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '')))
+    .map((f) => path.relative(SRC, f));
+  assert.deepEqual(direct, [path.join('util', 'fetchWithTimeout.ts')]);
+});

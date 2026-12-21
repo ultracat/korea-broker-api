@@ -92,6 +92,15 @@ export interface BrokerDeps {
    * 만료 시각이 지난 뒤의 거절은 정책과 관계없이 다시 발급한다. 호출마다 읽으므로 `configureBrokers`를 다시 부르면 바로 반영된다.
    */
   tokenRevocation?: Partial<Record<ApiBrokerId, 'reissue' | 'throw'>>;
+  /**
+   * HTTP implementation used for every request the package makes (e.g. a native HTTP client inside a WebView). When absent,
+   * `globalThis.fetch` is used. Read on every request, so calling `configureBrokers` again takes effect immediately.
+   * The `signal` (time limit) is passed through, but an implementation that ignores it loses the time limit.
+   *
+   * 패키지가 보내는 모든 HTTP 요청에 쓸 구현(WebView의 네이티브 HTTP 등). 없으면 `globalThis.fetch`. 요청마다 읽으므로
+   * `configureBrokers`를 다시 부르면 바로 반영된다. 제한 시간용 `signal`을 그대로 넘기지만, 이를 무시하는 구현이면 제한 시간이 듣지 않는다.
+   */
+  fetch?: typeof fetch;
 }
 
 /**

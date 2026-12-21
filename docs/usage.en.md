@@ -64,6 +64,7 @@ The library does not know where your keys and tokens live — you pass in three 
 | `secretStore(fileName)` | `{ read(): Promise<T\|null>, write(v): Promise<void>, remove(): void \| Promise<void> }` | **Token** storage — must be persistent and secret |
 | `cacheStore(fileName, initial)` | `{ read(): T, write(v): void }` | Caches that can be refetched (market holidays, etc.) — plain text is fine |
 | `tokenRevocation` (optional) | `Partial<Record<ApiBrokerId, 'reissue' \| 'throw'>>` | Per-broker policy for a token rejected before its expiry — `'reissue'` for all when absent ([below](#token-revocation-policy--tokenrevocation)) |
+| `fetch` (optional) | `typeof fetch` | HTTP implementation for every request the library makes (e.g. a native HTTP client in a WebView) — `globalThis.fetch` when absent. An implementation that ignores the time-limit `signal` loses the time limit |
 
 ### Credential fields
 
