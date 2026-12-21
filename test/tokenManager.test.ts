@@ -32,6 +32,8 @@ let tossValid = '';
 let kisValid = '';
 /** 토스 발급 응답의 expires_in(초) — 발급 쪽이 60초를 빼므로 60보다 조금 크면 곧 만료되는 토큰이 된다. */
 let tossExpiresIn = 3600;
+/** 토스 401 응답을 주기 전의 지연(ms) — 만료 시각을 지나서 401이 오는 상황을 만들 때만 늘린다. */
+let tossUnauthorizedDelayMs = 300;
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -51,7 +53,7 @@ globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
       return json({ access_token: tossValid, token_type: 'Bearer', expires_in: tossExpiresIn });
     }
     if (headers.authorization !== `Bearer ${tossValid}`) {
-      await sleep(300); // 두 요청이 모두 401을 받은 뒤에 재발급이 끝나도록 — 겹치는 상황을 만든다
+      await sleep(tossUnauthorizedDelayMs); // 두 요청이 모두 401을 받은 뒤에 재발급이 끝나도록 — 겹치는 상황을 만든다
       return json({ error: { code: 'invalid-token' } }, 401);
     }
     return json({ result: [] });
@@ -334,8 +336,10 @@ test('정책: 동시 401 — 둘 다 같은 오류, 발급 0회 추가', async (
 test('정책: throw여도 만료 뒤 401은 재발급', async () => {
   await withPolicy({ tokenRevocation: { toss: 'throw' } }, async () => {
     setTestCredentials('toss', TOSS_CREDS);
-    // 만료가 100ms 뒤인 토큰 — 요청을 보낼 땐 유효하고, 401(가짜 서버가 300ms 뒤에 준다)이 올 땐 우리 만료 시각이 지났다(진짜 만료).
-    tossExpiresIn = 60.1;
+    // 만료가 1.5초 뒤인 토큰 — 요청을 보낼 땐 유효하고, 401(가짜 서버가 2초 뒤에 준다)이 올 땐 우리 만료 시각이 지났다(진짜 만료).
+    // 여유를 크게 잡아(보내기까지 1.5초, 만료 뒤 0.5초) 느린 CI 러너에서도 순서가 뒤집히지 않게 한다.
+    tossExpiresIn = 61.5;
+    tossUnauthorizedDelayMs = 2000;
     try {
       await tossFetch('/api/v1/accounts', 'ACCOUNT');
       const issued = at('/oauth2/token').length;
@@ -345,6 +349,7 @@ test('정책: throw여도 만료 뒤 401은 재발급', async () => {
       assert.equal(at('/api/v1/holdings').length, 2, '401 한 번 + 재시도 한 번');
     } finally {
       tossExpiresIn = 3600;
+      tossUnauthorizedDelayMs = 300;
     }
   });
 });
