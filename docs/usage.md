@@ -62,6 +62,7 @@ for (const account of await kis.listAccounts()) {
 | `credentials.has(broker)` | `boolean`(동기) | `adapter.isConfigured()`가 쓴다 |
 | `secretStore(fileName)` | `{ read(): Promise<T\|null>, write(v): Promise<void>, remove(): void \| Promise<void> }` | **토큰** 저장 — 반드시 영속·비밀 |
 | `cacheStore(fileName, initial)` | `{ read(): T, write(v): void }` | 다시 받으면 되는 캐시(휴장일 등) — 평문이어도 됨 |
+| `tokenRevocation`(선택) | `Partial<Record<ApiBrokerId, 'reissue' \| 'throw'>>` | 만료 전 토큰이 거절될 때의 증권사별 정책 — 없으면 모두 `'reissue'`([아래](#토큰-무효화-정책--tokenrevocation)) |
 
 ### 자격증명 필드
 
@@ -88,6 +89,32 @@ for (const f of CREDENTIAL_FIELDS.toss) console.log(f.key, f.label, f.secret ? '
   토스증권 토큰은 저장하지 않습니다(프로세스를 시작할 때마다 새로 받음 — 아래 제약).
 
 자격증명이 바뀌면 그 증권사의 토큰·캐시를 버려야 합니다: `await invalidateBrokerTokens(broker)`(비동기 — 저장소 `remove()`를 기다리고, 실패하면 오류를 올립니다. 캐시는 그 전에 이미 버립니다).
+
+### 토큰 무효화 정책 — tokenRevocation
+
+같은 키를 여러 곳(다른 기기·다른 프로세스)에서 쓰면, 한쪽이 토큰을 새로 받는 순간 다른 쪽 토큰이 죽는 증권사가 있습니다(토스증권).
+기본(`'reissue'`)은 지금처럼 거절(401 등)을 받으면 새로 발급해 다시 시도합니다 — 그러면 두 곳이 서로의 토큰을 계속 죽입니다.
+`'throw'`로 두면 **아직 만료 전인 토큰이 거절될 때** 발급하지 않고 `BrokerTokenRevokedError`(`broker`)를 던집니다.
+
+- 그 뒤 그 증권사 호출은 자격증명을 읽거나 네트워크를 쓰지 않고 같은 오류를 바로 던집니다(동시에 거절된 요청들도 모두 같은 오류).
+- 다시 연결하려면 `await invalidateBrokerTokens(broker)` — 밀려남이 풀리고 다음 호출이 새로 발급합니다. 사용자가 원할 때 부르세요(곧바로 부르면 다른 곳을 밀어냅니다).
+- 우리 만료 시각이 이미 지난 토큰의 거절은 진짜 만료라 정책과 관계없이 다시 발급합니다.
+- 정책은 호출마다 읽습니다 — `configureBrokers`를 다시 부르면 바로 반영됩니다. 적지 않은 증권사는 `'reissue'`입니다.
+
+```ts
+import { configureBrokers, getAdapter, invalidateBrokerTokens, BrokerTokenRevokedError, type BrokerDeps } from '@ultracat/korea-broker-api';
+
+declare const deps: Omit<BrokerDeps, 'tokenRevocation'>; // 위의 credentials·secretStore·cacheStore
+declare function askReconnect(): Promise<boolean>; // 내 앱의 안내 — "다른 곳에서 사용 중이라 연결이 끊어졌습니다. 다시 연결할까요?"
+
+configureBrokers({ ...deps, tokenRevocation: { toss: 'throw' } });
+try {
+  await getAdapter('toss').listAccounts();
+} catch (err) {
+  if (err instanceof BrokerTokenRevokedError && (await askReconnect())) await invalidateBrokerTokens(err.broker);
+  else throw err;
+}
+```
 
 ## BrokerAdapter — 증권사 공통 조회
 
@@ -169,6 +196,7 @@ const b = await fetchKisDomesticPrice('005930');      // 이름 그대로(증권
 | 증권사 API 오류 | 증권사가 오류 응답 — `status`·`body`(클래스는 내보내지 않습니다) | `isBrokerApiError(err)`로 구분 |
 | 증권사 API 오류, `status` 0 | NH·LS·DB증권 조회 요청의 연결 실패(시간 초과는 다른 증권사처럼 `FetchTimeoutError`로 옵니다) | 네트워크·증권사 점검 시간 확인 후 다시 |
 | 증권사 API 오류, `body`가 빈 문자열 | 라이브러리가 판단한 실패 — NH·키움·LS·DB 연속조회 상한, KB 다음 페이지·`dataBody` 없음 | `err.message`를 보세요 |
+| `BrokerTokenRevokedError` | `tokenRevocation`이 `'throw'`인 증권사에서 만료 전 토큰이 거절됨(다른 곳의 새 발급으로 밀려남) — `broker`. `status`·`body`가 없어 `isBrokerApiError`는 `false` | 사용자에게 알리고, 다시 연결할 때 `invalidateBrokerTokens(broker)`([토큰 무효화 정책](#토큰-무효화-정책--tokenrevocation)) |
 | `KbHasMorePagesError` | KB증권 매매내역에 다음 페이지가 있음 — `from`·`to`(증권사 API 오류이기도 함) | 기간을 나눠 다시([KB증권](#kb증권)) |
 | `TypeError`(`fetch failed`) | 토스·한국투자·키움·KB증권의 연결 실패, LS·DB증권 토큰 발급의 연결 실패 — Node `fetch` 오류가 그대로 옵니다 | 네트워크 확인 후 다시 |
 | 일반 `Error` | 토스·한국투자증권 연속조회 상한·커서 반복, 응답 형식이 예상과 다름 | `err.message`를 보세요(기간을 줄이면 풀리는 경우가 많음) |
@@ -271,7 +299,7 @@ await fetchWithTimeout(url, { timeoutMs: 10_000, label: '시세 조회' }); // �
 | `isBrokersConfigured` | 함수 | `configureBrokers`를 이미 불렀으면 `true`. |
 | `BrokersNotConfiguredError` | 클래스 | `configureBrokers`를 부르기 전에 증권사 함수를 쓰면 던집니다. |
 | `resetBrokersConfigForTest` | 함수 | 테스트 전용 — 넣은 의존성을 지워 설정 전 상태로 되돌립니다. semver 보장 밖. |
-| `BrokerDeps` | 타입 | `configureBrokers`가 받는 것: `credentials`, `secretStore`(토큰), `cacheStore`(다시 받을 수 있는 데이터). |
+| `BrokerDeps` | 타입 | `configureBrokers`가 받는 것: `credentials`, `secretStore`(토큰), `cacheStore`(다시 받을 수 있는 데이터), 선택 `tokenRevocation`(토큰 무효화 정책). |
 | `CredentialProvider` | 타입 | 증권사별 자격증명을 넘겨주는 쪽(`get`은 비동기, `has`는 동기). 증권사마다 필드 이름은 `CREDENTIAL_FIELDS`에 있습니다. |
 | `AsyncKeyValueStore` | 타입 | 비밀 값 하나(접근 토큰)를 담는 비동기 저장소. 어떻게 저장·암호화할지는 쓰는 쪽이 정합니다. |
 | `KeyValueStore` | 타입 | 다시 받으면 되는 캐시 값 하나(휴장일 등)를 담는 동기 저장소. 잃어도 괜찮습니다. |
@@ -280,7 +308,7 @@ await fetchWithTimeout(url, { timeoutMs: 10_000, label: '시세 조회' }); // �
 | `CredentialFieldSpec` | 타입 | 자격증명 입력 필드 하나: `key`, `label`, 비밀 여부 `secret`, 선택 항목 placeholder와 `kind: 'account'` 표시. |
 | `withCache` | 함수 | 고급 — fetcher 결과를 키별로 TTL 동안 캐시하고 진행 중 요청을 공유합니다. 실패는 캐시하지 않고, 키는 `'<증권사>:'`로 시작합니다. |
 | `invalidateCacheByPrefix` | 함수 | 고급 — 접두로 시작하는 키의 캐시를 버립니다. 자격증명이 바뀌었을 때는 대신 `invalidateBrokerTokens`를 쓰세요. |
-| `invalidateBrokerTokens` | 함수 | 자격증명을 저장·삭제한 뒤 `await`로 부릅니다 — 그 증권사의 토큰(메모리·비밀 저장소)과 캐시된 응답을 버립니다. |
+| `invalidateBrokerTokens` | 함수 | 자격증명을 저장·삭제한 뒤 `await`로 부릅니다 — 그 증권사의 토큰(메모리·비밀 저장소)과 캐시된 응답을 버립니다. 밀려남(`BrokerTokenRevokedError`)도 풉니다(= 다시 연결). |
 | `ApiBrokerId` | 타입 | 증권사 id: `toss`·`kis`·`nh`·`kiwoom`·`ls`·`db`·`kb`(KB는 동기화 함수만 있고 `BrokerAdapter`는 없음). |
 | `API_BROKER_IDS` | 상수 | `ApiBrokerId` 값 전체를 런타임 목록으로(`'kb'` 포함) — 입력 검사 등에. |
 | `DividendSyncKind` | 타입 | 배당 후보의 종류: `dividend`(배당), `etfDistribution`(ETF 분배금), `taxRefund`(외화 세금환급). |
@@ -294,6 +322,7 @@ await fetchWithTimeout(url, { timeoutMs: 10_000, label: '시세 조회' }); // �
 | `isBrokerApiError` | 함수 | 증권사 API 오류(숫자 `status`, 문자열 `body`)인지 가리는 타입 가드. `FetchTimeoutError`도 걸립니다. |
 | `BrokerApiError` | 타입 | 증권사 API 오류의 공통 모양: HTTP `status`와 응답 본문 원문 `body`. |
 | `BrokerCredentialsMissingError` | 클래스 | 증권사 자격증명이 없을 때 던집니다. 안내 문구는 `broker`·`label`·`fields`로 직접 만드세요. |
+| `BrokerTokenRevokedError` | 클래스 | 토큰 무효화 정책이 `'throw'`일 때 만료 전 토큰이 거절되면 던집니다(다른 곳의 새 발급으로 밀려남). `invalidateBrokerTokens(broker)`로 풀립니다. |
 
 ### 토스증권
 
