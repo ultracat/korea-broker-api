@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 배포본 확인 — `npm pack`으로 만든 tarball을 빈 임시 프로젝트에 설치해서, npm에서 받은 사람이 겪을 그대로 확인한다. `npm run smoke:pack`.
 // 테스트는 소스(src)를 보므로 exports·files·.d.ts 실수는 여기서만 드러난다(같은 버전은 npm에 다시 올릴 수 없다).
-//   ① 패키지에 dist·공개 문서만 있는가  ② 두 입구를 require·import로 불러지는가  ③ 깊은 경로는 막히는가  ④ .d.ts로 타입 검사가 되는가
+//   ① 패키지에 dist·공개 문서만 있는가  ② 세 입구를 require·import로 불러지는가  ③ 깊은 경로는 막히는가  ④ .d.ts로 타입 검사가 되는가
 //   (skipLibCheck 없이 @types/node와 함께 .d.ts 자체도 검사 — 문서가 TypeScript 사용자에게 @types/node를 안내한다)
 // --no-build: 빌드를 건너뛴다(npm run verify가 이미 빌드했을 때).
 'use strict';
