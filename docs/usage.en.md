@@ -31,7 +31,8 @@ For TypeScript `moduleResolution`, `node16`, `nodenext` or `bundler` is recommen
 TypeScript users should also install `@types/node` (`npm install -D @types/node`) — the type definitions use Node's `Buffer`, `RequestInit`, `URL` and `Response` (so they check even without `skipLibCheck`).
 
 ```ts
-import { configureBrokers, createEncryptedFileStore, createPlainFileStore, getAdapter } from '@ultracat/korea-broker-api';
+import { configureBrokers, getAdapter } from '@ultracat/korea-broker-api';
+import { createEncryptedFileStore, createPlainFileStore } from '@ultracat/korea-broker-api/stores';
 
 configureBrokers({
   credentials: {
@@ -269,7 +270,7 @@ await fetchWithTimeout(url, { timeoutMs: 10_000, label: 'price lookup' }); // Fe
 
 ## API reference
 
-Every name exported from `@ultracat/korea-broker-api` and `/util`; hover in your editor for full JSDoc, which is English first and Korean below.
+Every name exported from `@ultracat/korea-broker-api`, `/util` and `/stores`; hover in your editor for full JSDoc, which is English first and Korean below.
 Broker functions are also available as namespaces (`toss.fetchTossPrices`, `kis.…`). Names marked test-only are outside the semver guarantee.
 
 ### Common (configuration, adapters, stores, errors, types)
@@ -290,10 +291,6 @@ Broker functions are also available as namespaces (`toss.fetchTossPrices`, `kis.
 | `withCache` | function | Advanced: caches a fetcher's result under a key for a TTL and shares in-flight calls; failures are not cached, keys start with `'<broker>:'`. |
 | `invalidateCacheByPrefix` | function | Advanced: drops cached responses whose keys start with a prefix; after credential changes use `invalidateBrokerTokens` instead. |
 | `invalidateBrokerTokens` | function | Await it after saving or deleting a broker's credentials: discards its tokens (memory and secret store) and its cached responses. |
-| `createEncryptedFileStore` | function | Creates an AES-256-GCM encrypted file store for `BrokerDeps.secretStore`; an undecryptable file reads as `null`, so the token is re-issued. |
-| `createPlainFileStore` | function | Creates unencrypted JSON file stores (`secretStore`, `cacheStore`) — for tests, development, or the cache store only. |
-| `EncryptedFileStoreOptions` | type | Options for `createEncryptedFileStore`: the token folder `dir` and the 32-byte `key`. |
-| `PlainFileStore` | type | Return type of `createPlainFileStore`: `secretStore` and `cacheStore` functions. |
 | `ApiBrokerId` | type | Broker id: `toss`, `kis`, `nh`, `kiwoom`, `ls`, `db` or `kb` (KB has sync functions only, no `BrokerAdapter`). |
 | `API_BROKER_IDS` | const | All `ApiBrokerId` values as a runtime list (including `'kb'`), e.g. for validating input. |
 | `DividendSyncKind` | type | Kind of a dividend candidate: `dividend`, `etfDistribution` or `taxRefund` (foreign tax refund). |
@@ -434,6 +431,17 @@ Not yet verified with real keys.
 | `fetchKbTradeHistory` | function | Fetches buy/sell trades in a date range from one ledger page; throws `KbHasMorePagesError` if there is a next page. |
 | `fetchKbStockName` | function | Looks up a stock's Korean name by code; returns null on any failure instead of throwing. |
 | `KbHasMorePagesError` | class | Thrown by `fetchKbTradeHistory` when more pages exist; `from`/`to` give the range to split and retry. |
+
+### `/stores`
+
+Node-only (uses the file system) — don't import this subpath from phone or bundler targets.
+
+| Name | Kind | Description |
+|---|---|---|
+| `createEncryptedFileStore` | function | Creates an AES-256-GCM encrypted file store for `BrokerDeps.secretStore`; an undecryptable file reads as `null`, so the token is re-issued. |
+| `createPlainFileStore` | function | Creates unencrypted JSON file stores (`secretStore`, `cacheStore`) — for tests, development, or the cache store only. |
+| `EncryptedFileStoreOptions` | type | Options for `createEncryptedFileStore`: the token folder `dir` and the 32-byte `key`. |
+| `PlainFileStore` | type | Return type of `createPlainFileStore`: `secretStore` and `cacheStore` functions. |
 
 ### `/util`
 

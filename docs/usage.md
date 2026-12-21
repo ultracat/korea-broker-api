@@ -30,7 +30,8 @@ TypeScript의 `moduleResolution`은 `node16`·`nodenext`·`bundler`를 권장합
 TypeScript로 쓴다면 `@types/node`도 설치하세요(`npm install -D @types/node`) — 타입 정의가 Node의 `Buffer`·`RequestInit`·`URL`·`Response`를 씁니다(`skipLibCheck` 없이도 검사되게).
 
 ```ts
-import { configureBrokers, createEncryptedFileStore, createPlainFileStore, getAdapter } from '@ultracat/korea-broker-api';
+import { configureBrokers, getAdapter } from '@ultracat/korea-broker-api';
+import { createEncryptedFileStore, createPlainFileStore } from '@ultracat/korea-broker-api/stores';
 
 configureBrokers({
   credentials: {
@@ -259,7 +260,7 @@ await fetchWithTimeout(url, { timeoutMs: 10_000, label: '시세 조회' }); // �
 
 ## 공개 API 목록
 
-`@ultracat/korea-broker-api`와 `/util`이 내보내는 모든 이름입니다. 자세한 설명은 편집기에서 이름 위에 마우스를 올리면 나오는 JSDoc(영어 먼저, 그 아래 한국어)을 보세요.
+`@ultracat/korea-broker-api`와 `/util`·`/stores`가 내보내는 모든 이름입니다. 자세한 설명은 편집기에서 이름 위에 마우스를 올리면 나오는 JSDoc(영어 먼저, 그 아래 한국어)을 보세요.
 증권사 함수는 네임스페이스로도 쓸 수 있습니다(`toss.fetchTossPrices`, `kis.…`). 테스트 전용이라고 적힌 이름은 semver 보장 밖입니다.
 
 ### 공통(설정·어댑터·저장소·오류·타입)
@@ -280,10 +281,6 @@ await fetchWithTimeout(url, { timeoutMs: 10_000, label: '시세 조회' }); // �
 | `withCache` | 함수 | 고급 — fetcher 결과를 키별로 TTL 동안 캐시하고 진행 중 요청을 공유합니다. 실패는 캐시하지 않고, 키는 `'<증권사>:'`로 시작합니다. |
 | `invalidateCacheByPrefix` | 함수 | 고급 — 접두로 시작하는 키의 캐시를 버립니다. 자격증명이 바뀌었을 때는 대신 `invalidateBrokerTokens`를 쓰세요. |
 | `invalidateBrokerTokens` | 함수 | 자격증명을 저장·삭제한 뒤 `await`로 부릅니다 — 그 증권사의 토큰(메모리·비밀 저장소)과 캐시된 응답을 버립니다. |
-| `createEncryptedFileStore` | 함수 | `BrokerDeps.secretStore`로 쓸 AES-256-GCM 암호화 파일 저장소를 만듭니다. 복호화할 수 없는 파일은 `null`로 읽혀 토큰을 다시 받습니다. |
-| `createPlainFileStore` | 함수 | 암호화하지 않는 JSON 파일 저장소(`secretStore`·`cacheStore`)를 만듭니다 — 테스트·개발용 또는 캐시 저장소로만. |
-| `EncryptedFileStoreOptions` | 타입 | `createEncryptedFileStore` 옵션: 토큰 폴더 `dir`과 32바이트 `key`. |
-| `PlainFileStore` | 타입 | `createPlainFileStore`가 돌려주는 것: `secretStore`·`cacheStore` 함수. |
 | `ApiBrokerId` | 타입 | 증권사 id: `toss`·`kis`·`nh`·`kiwoom`·`ls`·`db`·`kb`(KB는 동기화 함수만 있고 `BrokerAdapter`는 없음). |
 | `API_BROKER_IDS` | 상수 | `ApiBrokerId` 값 전체를 런타임 목록으로(`'kb'` 포함) — 입력 검사 등에. |
 | `DividendSyncKind` | 타입 | 배당 후보의 종류: `dividend`(배당), `etfDistribution`(ETF 분배금), `taxRefund`(외화 세금환급). |
@@ -424,6 +421,17 @@ await fetchWithTimeout(url, { timeoutMs: 10_000, label: '시세 조회' }); // �
 | `fetchKbTradeHistory` | 함수 | 기간 내 매수·매도를 원장 한 페이지에서 받습니다. 다음 페이지가 있으면 `KbHasMorePagesError`를 던집니다. |
 | `fetchKbStockName` | 함수 | 종목코드로 한글 종목명을 찾습니다. 실패하면 던지지 않고 null. |
 | `KbHasMorePagesError` | 클래스 | 다음 페이지가 있을 때 `fetchKbTradeHistory`가 던집니다. `from`/`to`로 기간을 나눠 다시 부르세요. |
+
+### `/stores`
+
+Node 전용(파일 사용) — 폰·번들러 쪽에서는 이 하위 경로를 가져오지 마세요.
+
+| 이름 | 종류 | 설명 |
+|---|---|---|
+| `createEncryptedFileStore` | 함수 | `BrokerDeps.secretStore`로 쓸 AES-256-GCM 암호화 파일 저장소를 만듭니다. 복호화할 수 없는 파일은 `null`로 읽혀 토큰을 다시 받습니다. |
+| `createPlainFileStore` | 함수 | 암호화하지 않는 JSON 파일 저장소(`secretStore`·`cacheStore`)를 만듭니다 — 테스트·개발용 또는 캐시 저장소로만. |
+| `EncryptedFileStoreOptions` | 타입 | `createEncryptedFileStore` 옵션: 토큰 폴더 `dir`과 32바이트 `key`. |
+| `PlainFileStore` | 타입 | `createPlainFileStore`가 돌려주는 것: `secretStore`·`cacheStore` 함수. |
 
 ### `/util`
 

@@ -62,7 +62,7 @@ can't use two accounts at once, and two copies of the package get split config.
 - ⚠ **Don't change the token file name `<broker>-token.json` (`tokenFileName(broker)`) or its storage format** — if the consumer's saved token can't be read, a reissue happens:
   Toss allows one token per account (other connections drop), KIS limits issuance to once per minute (`EGW00133`) and asks you not to reissue often, NH sends the account holder a security alert on every reissue.
 - Ready-made stores: `createEncryptedFileStore({ dir, key })` (AES-256-GCM, files 0600 / folder 0700, atomic writes, 32-byte key — wrong length is an error, decryption failure = "no token" + warning) and
-  `createPlainFileStore({ dir })` (plain text — tests and development, also `cacheStore`). `src/stores/`.
+  `createPlainFileStore({ dir })` (plain text — tests and development, also `cacheStore`). `src/stores/`, exported only from the `/stores` subpath (Node-only, kept off the main entry).
 
 ## ⚠ Pitfalls that span several tasks
 
