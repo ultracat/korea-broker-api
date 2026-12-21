@@ -17,7 +17,6 @@
 //
 // 브로커별 차이는 호출부가 넘긴다: 발급 요청 모양·만료 계산(버퍼 포함)·리미터는 `issue`, 파일 저장 여부는 `persist`
 // (토스는 메모리만 — 실행마다 새로 받는다, KIS·KB·NH·키움·LS·DB는 파일), 어떤 응답을 "토큰 무효"로 볼지는 각 요청 함수.
-import crypto from 'node:crypto';
 import { brokerDeps } from './config';
 import { invalidateCacheByPrefix } from './responseCache';
 import type { ApiBrokerId } from './types';
@@ -52,8 +51,10 @@ export interface TokenManager<C> {
   creds(): Promise<C>;
 }
 
-export function credentialKeyHash(key: string): string {
-  return crypto.createHash('sha256').update(key).digest('hex').slice(0, 16);
+/** 앱키의 sha256 hex 앞 16자 — Web Crypto라 브라우저·모바일 WebView에서도 돈다(node:crypto 없음). */
+export async function credentialKeyHash(key: string): Promise<string> {
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(key));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('').slice(0, 16);
 }
 
 export function tokenFileName(broker: ApiBrokerId): string {
@@ -139,7 +140,7 @@ export function createTokenManager<C>(opts: TokenManagerOptions<C>): TokenManage
     creds: opts.loadCreds,
     async getToken(staleToken?: string): Promise<string> {
       const creds = await opts.loadCreds();
-      const hash = credentialKeyHash(opts.keyOf(creds));
+      const hash = await credentialKeyHash(opts.keyOf(creds));
       if (!cached || cached.keyHash !== hash || !(cached.expiresAt > Date.now())) {
         cached = null;
         const persisted = await readPersisted(hash);

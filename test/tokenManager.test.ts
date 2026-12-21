@@ -84,6 +84,12 @@ function fakeManager(opts: { persist?: boolean; key?: () => string; delayMs?: nu
   return { m, issuedCount: () => issued };
 }
 
+test('credentialKeyHash는 sha256 hex 앞 16자 — 예전(node:crypto) 값과 같고 Promise를 돌려준다', async () => {
+  const pending = credentialKeyHash('abc');
+  assert.ok(pending instanceof Promise, 'Web Crypto(subtle.digest)는 비동기라 Promise여야 한다');
+  assert.equal(await pending, 'ba7816bf8f01cfea');
+});
+
 test('관리자: 캐시가 없을 때 동시에 온 요청은 발급 한 번을 공유한다', async () => {
   const { m, issuedCount } = fakeManager();
   const got = await Promise.all([m.getToken(), m.getToken(), m.getToken()]);
@@ -109,7 +115,7 @@ test('관리자: 앱키가 바뀌면 이전 키의 토큰(메모리·파일)을 
   const { m, issuedCount } = fakeManager({ persist: true, key: () => key });
   assert.equal(await m.getToken(), 't1');
   const stored = readStoredSecret<{ accessToken: string; keyHash: string }>('kb-token.json')!;
-  assert.equal(stored.keyHash, credentialKeyHash('app-A'));
+  assert.equal(stored.keyHash, await credentialKeyHash('app-A'));
   assert.ok(!JSON.stringify(stored).includes('app-A'), '앱키 원문은 저장하지 않는다');
   key = 'app-B';
   assert.equal(await m.getToken(), 't2');
@@ -123,12 +129,12 @@ test('관리자: 해시 없는 예전 토큰 파일은 한 번 받아들이고 �
   assert.equal(await m.getToken(), 'legacy');
   assert.equal(issuedCount(), 0);
   const stored = readStoredSecret<{ accessToken: string; keyHash: string }>('kb-token.json')!;
-  assert.equal(stored.keyHash, credentialKeyHash('app-1'));
+  assert.equal(stored.keyHash, await credentialKeyHash('app-1'));
 });
 
 test('관리자: 다른 키 해시가 붙은 파일은 쓰지 않는다', async () => {
   const { m, issuedCount } = fakeManager({ persist: true });
-  writeStoredSecret('kb-token.json', { accessToken: 'other-key', expiresAt: Date.now() + 3600_000, keyHash: credentialKeyHash('someone-else') });
+  writeStoredSecret('kb-token.json', { accessToken: 'other-key', expiresAt: Date.now() + 3600_000, keyHash: await credentialKeyHash('someone-else') });
   assert.equal(await m.getToken(), 't1');
   assert.equal(issuedCount(), 1);
 });
