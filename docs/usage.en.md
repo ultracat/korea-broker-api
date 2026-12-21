@@ -27,7 +27,7 @@ npm install @ultracat/korea-broker-api
 Node.js 22 or later, no runtime dependencies. CommonJS + type definitions (`.d.ts`); it can also be loaded with `import` from ESM.
 **Do not use it in the browser** — it would expose your app key and secret, and the broker APIs do not allow CORS. Call it from the server side.
 The examples assume top-level `await` in ESM (`.mjs`/`.mts` or `"type": "module"`) — if you compile to CommonJS, wrap them in `async function main() { … }`.
-For TypeScript `moduleResolution`, `node16`, `nodenext` or `bundler` is recommended (the older `node10` also finds the types for both entry points).
+For TypeScript `moduleResolution`, `node16`, `nodenext` or `bundler` is recommended (the older `node10` also finds the types for all three entry points (`.`, `/util`, `/stores`)).
 TypeScript users should also install `@types/node` (`npm install -D @types/node`) — the type definitions use Node's `Buffer`, `RequestInit`, `URL` and `Response` (so they check even without `skipLibCheck`).
 
 ```ts

@@ -45,7 +45,7 @@ docs/       usage.md(developer guide — examples type-checked by test/docsExamp
 
 ## Public API and boundaries
 
-- Only the two entries in `package.json` `exports`: `@ultracat/korea-broker-api` (= `src/index.ts`) and `/util`. Node blocks deep paths (`ERR_PACKAGE_PATH_NOT_EXPORTED`).
+- Only the three entries in `package.json` `exports`: `@ultracat/korea-broker-api` (= `src/index.ts`), `/util` and `/stores` (Node-only file stores). Node blocks deep paths (`ERR_PACKAGE_PATH_NOT_EXPORTED`).
 - Broker names work both ways: `export * as toss from './toss'` (namespace) **and** flat (`fetchTossPrices`). Prefix names with the broker so they don't collide —
   tsc reports collisions as TS2308.
 - Each broker's `index.ts` exports **only the names the consumer needs** (widen when needed).

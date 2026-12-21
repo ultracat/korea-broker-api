@@ -26,7 +26,7 @@ npm install @ultracat/korea-broker-api
 Node.js 22 이상, 런타임 의존성 없음. CommonJS + 타입 정의(`.d.ts`)이고 ESM에서 `import`로도 쓸 수 있습니다.
 **브라우저에서는 쓰지 마세요** — 앱키·시크릿이 노출되고, 증권사 API는 CORS를 허용하지 않습니다. 서버 쪽에서 부르세요.
 예제는 ESM(`.mjs`·`.mts` 또는 `"type": "module"`)의 최상위 `await` 기준입니다 — CommonJS로 컴파일한다면 `async function main() { … }`으로 감싸세요.
-TypeScript의 `moduleResolution`은 `node16`·`nodenext`·`bundler`를 권장합니다(예전 `node10`도 두 입구의 타입을 찾습니다).
+TypeScript의 `moduleResolution`은 `node16`·`nodenext`·`bundler`를 권장합니다(예전 `node10`도 세 입구(`.`·`/util`·`/stores`)의 타입을 찾습니다).
 TypeScript로 쓴다면 `@types/node`도 설치하세요(`npm install -D @types/node`) — 타입 정의가 Node의 `Buffer`·`RequestInit`·`URL`·`Response`를 씁니다(`skipLibCheck` 없이도 검사되게).
 
 ```ts
