@@ -109,6 +109,8 @@ export interface TossOrder {
     commission: number | null;
     tax: number | null;
     filledAt: string | null;
+    /** 결제 예정일(YYYY-MM-DD, KST) — 응답에 없거나 날짜 모양이 아니면 null. */
+    settlementDate: string | null;
   };
 }
 
@@ -177,6 +179,7 @@ export function parseOrder(o: RawTossOrder): TossOrder {
       commission: o.execution.commission === null ? null : toNum(o.execution.commission),
       tax: o.execution.tax === null ? null : toNum(o.execution.tax),
       filledAt: o.execution.filledAt,
+      settlementDate: /^\d{4}-\d{2}-\d{2}$/.test(o.execution.settlementDate ?? '') ? o.execution.settlementDate : null,
     },
   };
 }
@@ -242,6 +245,20 @@ const tokens = createTokenManager({
     return { accessToken: data.access_token, expiresAt: Date.now() + (data.expires_in - 60) * 1000 };
   },
 });
+
+/**
+ * Returns whether a Toss access token for the current credentials is already held in memory and stays valid for more than
+ * `minRemainingMs` (default 0). Never issues a token and never uses the network; `false` when there is no token, it is
+ * expired or revoked, or no credentials are stored. Toss allows one valid token per client, so a background job can check
+ * this first to avoid an issuance that would invalidate a token in use elsewhere. The server may still reject the token.
+ *
+ * 지금 자격증명의 토스 토큰이 메모리에 있고 `minRemainingMs`(기본 0)보다 오래 남았는지. 발급도 네트워크도 하지 않는다. 토큰이 없거나 만료·밀려남이거나
+ * 자격증명이 없으면 `false`. 토스는 새로 발급하면 다른 곳에서 쓰던 토큰이 무효가 되므로, 백그라운드 작업이 발급을 피하려고 먼저 확인할 때 쓴다.
+ * 서버가 그 토큰을 거절할 수는 있다.
+ */
+export function hasUsableTossToken(opts: { minRemainingMs?: number } = {}): Promise<boolean> {
+  return tokens.hasCachedToken(opts.minRemainingMs);
+}
 
 export async function tossFetch<T>(
   path: string,

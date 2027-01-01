@@ -4,6 +4,21 @@
 
 This package follows [Semantic Versioning](https://semver.org/). While on 0.x, a minor version may contain breaking changes.
 
+## 0.7.0 — 2026-12-31
+
+- Added: `TradeRecord.settlementDate` (optional) — the settlement date stated in the broker's trade response. Never estimated; currently filled by Toss only (`execution.settlementDate`, Korean date). It can be an expected date before settlement, and is `null` when Toss sends none. Absent for the other brokers
+- Added: `TradeRecord.filledAt` (optional) — the fill time exactly as the broker states it (ISO 8601 with offset; the last fill of an order filled in parts). Currently filled by Toss only (`execution.filledAt`). `executedAt` (date) is unchanged
+
+## 0.6.0 — 2026-12-31
+
+- Added: `hasUsableTossToken({ minRemainingMs })` — tells whether an unexpired Toss token for the current credentials is held in memory, without issuing one or using the network
+- Added: `getTradeHistory` option `onFailedMarkets` (type `TradeHistoryOpts`) — called once with `['US']` when only the overseas trades failed and domestic trades alone are returned (KIS, NH, DB). The return value, and the behaviour without the option, are unchanged
+- Added: `fetchDbDomesticBalance` — fetches only the DB Securities domestic balance (totals and items, raw broker fields)
+
+## 0.5.1 — 2026-12-30
+
+- Fixed: balance rows with zero quantity (for example a stock fully sold that day) are no longer returned as positions — KIS domestic (`TTTC8434R`) and `fetchKbPortfolio` (`SSQM2952`). Rows whose quantity is missing or not a number are kept; totals and cash are unchanged
+
 ## 0.5.0 — 2026-12-28
 
 - Added: `HoldingPosition.previousClose` (previous trading day's close per share, actual traded price) and `HoldingPosition.dailyProfitLossAmount` (the day's P/L as the broker reports it) —

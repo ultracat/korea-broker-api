@@ -2,6 +2,7 @@ import type {
   BrokerAccount,
   BrokerAdapter,
   FetchOpts,
+  TradeHistoryOpts,
   HoldingPosition,
   PortfolioOverview,
   TradeRecord,
@@ -41,6 +42,11 @@ function mapOverseasPosition(p: KisOverseasPosition): HoldingPosition {
 function num(value: unknown): number {
   const n = Number(value);
   return Number.isFinite(n) ? n : 0;
+}
+
+function isZeroQuantity(value: unknown): boolean {
+  const s = String(value ?? '').trim();
+  return s !== '' && Number(s) === 0;
 }
 
 /** 국내 체결의 저장 id — `주문일자-주문번호`. KIS 주문번호(odno)는 **영업일마다 새로 매겨져** 날짜가 다른 체결끼리
@@ -178,7 +184,9 @@ export const kisAdapter: BrokerAdapter = {
         // 호출 없이 이미 받아온 summary에서 그대로 뽑는다. 달러 예수금은 해외 체결기준현재잔고의 외화예수금액.
         cashBalanceKrw: num(summary.dnca_tot_amt),
         cashBalanceUsd: overseasResult?.cashUsd ?? null,
-        positions: [...items.map(mapPosition), ...overseas.map(mapOverseasPosition)],
+        // 당일 전량 매도한 종목은 보유수량(hldg_qty) 0으로 남아 온다 — 보유가 아니므로 뺀다(합계·예수금은 output2 값이라 그대로).
+        // 값이 있고 정말 0일 때만 — 필드가 없거나 숫자가 아니면 줄을 남긴다.
+        positions: [...items.filter((i) => !isZeroQuantity(i.hldg_qty)).map(mapPosition), ...overseas.map(mapOverseasPosition)],
         ...(failedMarkets ? { failedMarkets } : {}),
       };
     } catch (err) {
@@ -194,12 +202,13 @@ export const kisAdapter: BrokerAdapter = {
   async getTradeHistory(
     _accountId: string,
     range: { from: string; to: string },
-    opts?: FetchOpts
+    opts?: TradeHistoryOpts
   ): Promise<TradeRecord[]> {
     const [items, overseas] = await Promise.all([
       fetchKisTradeHistory(range.from, range.to, opts),
       fetchKisOverseasTrades(range.from, range.to, opts).catch((err) => {
         console.warn('[kis] 해외 체결내역 조회 실패 — 국내만 표시:', (err as Error).message);
+        opts?.onFailedMarkets?.(['US']);
         return [];
       }),
     ]);

@@ -4,6 +4,21 @@
 
 이 패키지는 [Semantic Versioning](https://semver.org/lang/ko/)을 따릅니다. 0.x 동안은 minor 버전이 호환 깨짐을 뜻할 수 있습니다.
 
+## 0.7.0 — 2026-12-31
+
+- 추가: `TradeRecord.settlementDate`(선택) — 증권사 매매내역 응답에 적힌 결제일. 추정하지 않으며, 지금은 토스(`execution.settlementDate`, 한국 날짜)만 채운다. 결제 전이면 예정일이고, 토스가 값을 주지 않으면 `null`이다. 다른 증권사는 항목이 없다
+- 추가: `TradeRecord.filledAt`(선택) — 증권사가 준 체결 시각 그대로(시차가 붙은 ISO 8601, 나눠 체결됐으면 마지막 체결). 지금은 토스(`execution.filledAt`)만 채운다. `executedAt`(날짜)은 그대로다
+
+## 0.6.0 — 2026-12-31
+
+- 추가: `hasUsableTossToken({ minRemainingMs })` — 지금 키의 토스 토큰이 메모리에 있고 만료 전인지 알려 준다. 발급도 네트워크도 하지 않는다
+- 추가: `getTradeHistory` 옵션 `onFailedMarkets`(타입 `TradeHistoryOpts`) — 해외 매매내역만 실패해 국내만 돌려줄 때 `['US']`로 한 번 부른다(KIS·NH·DB). 돌려주는 값과 옵션을 주지 않았을 때의 동작은 그대로다
+- 추가: `fetchDbDomesticBalance` — DB증권 국내 잔고만 조회한다(합계와 종목, 증권사 응답 필드 그대로)
+
+## 0.5.1 — 2026-12-30
+
+- 고침: 보유수량이 0인 잔고 줄(당일 전량 매도한 종목 등)을 보유 종목에서 뺀다 — KIS 국내(`TTTC8434R`)와 `fetchKbPortfolio`(`SSQM2952`). 수량이 없거나 숫자가 아닌 줄은 남긴다. 합계와 예수금은 그대로다
+
 ## 0.5.0 — 2026-12-28
 
 - 추가: `HoldingPosition.previousClose`(전일 종가, 주당·실제 거래 가격)와 `HoldingPosition.dailyProfitLossAmount`(증권사가 알려 주는 일간 손익) — 둘 다 선택 항목이며

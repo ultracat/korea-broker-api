@@ -131,6 +131,21 @@ test('KIS 잔고 매핑: 퍼센트 수익률을 소수로, 예수금 dnca_tot_am
   assert.equal(p.totalMarketValueUsd, 360);
 });
 
+test('KIS 국내 잔고: 보유수량 0 줄(당일 전량 매도)은 보유 종목에서 빼고 합계·예수금은 그대로', async () => {
+  const base = defaultHandlers()[BALANCE]({} as never, 1).body as { output1: Record<string, string>[] };
+  const sold = { ...base.output1[0], pdno: '000001', prdt_name: '가짜전량매도', hldg_qty: '0', pchs_avg_pric: '0', pchs_amt: '0', evlu_amt: '0', evlu_pfls_amt: '0', evlu_pfls_rt: '0.00' };
+  handlers[BALANCE] = () => ({ body: { ...base, output1: [sold, base.output1[0]] } });
+  const p = await kisAdapter.getPortfolio('12345678-01', { forceRefresh: true });
+  assert.deepEqual(p.positions.map((x) => x.symbol), ['005930', 'AAPL']);
+  assert.equal(p.totalPurchaseAmountKrw, 500000);
+  assert.equal(p.totalMarketValueKrw, 600000);
+  assert.equal(p.totalProfitLossKrw, 100000);
+  assert.equal(p.cashBalanceKrw, 12345);
+  // 수량 값이 없으면 뺄 근거가 없다 — 줄을 남긴다
+  handlers[BALANCE] = () => ({ body: { ...base, output1: [{ ...sold, hldg_qty: '' }, base.output1[0]] } });
+  assert.deepEqual((await kisAdapter.getPortfolio('12345678-01', { forceRefresh: true })).positions.map((x) => x.symbol), ['000001', '005930', 'AAPL']);
+});
+
 test('KIS 해외 잔고가 실패해도 국내 보유는 보여준다', async () => {
   handlers[OVERSEAS_BALANCE] = () => ({ body: { rt_cd: '1', msg_cd: 'OPSQ0001', msg1: '해외 오류' } });
   const p = await kisAdapter.getPortfolio('12345678-01', { forceRefresh: true });
@@ -190,6 +205,26 @@ test('KIS 매매내역: 3개월 이전/이내 TR 분할, tr_cont=M이면 ctx_are
     [['20260105-0001', 'BUY', 'KRW'], ['20250105-0009', 'SELL', 'KRW'], ['ovrs-20260107-7', 'BUY', 'USD']].sort(),
     '체결수량 0은 뺀다, 국내는 주문일자-주문번호(주문번호가 영업일마다 새로 매겨짐), 해외는 접두어 id'
   );
+});
+
+test('KIS 매매내역: 해외만 실패하면 국내를 돌려주고 onFailedMarkets로 알린다, 다 받으면 부르지 않는다', async () => {
+  const day = (offsetDays: number) => new Date(Date.now() - offsetDays * 864e5).toISOString().slice(0, 10);
+  handlers[DAILY_CCLD] = () => ({
+    body: ok({ output1: [{ ord_dt: '20260105', odno: '0001', pdno: '005930', prdt_name: '가짜전자', sll_buy_dvsn_cd: '02', tot_ccld_qty: '3', avg_prvs: '100', tot_ccld_amt: '300' }] }),
+  });
+  handlers[OVERSEAS_CCNL] = () => ({ body: { rt_cd: '1', msg_cd: 'TEST0001', msg1: '일시 오류' } });
+  const range = { from: day(20), to: day(0) };
+  const failed: string[][] = [];
+  const onFailedMarkets = (m: string[]) => void failed.push(m);
+  const partial = await kisAdapter.getTradeHistory!('12345678-01', range, { forceRefresh: true, onFailedMarkets });
+  assert.deepEqual(partial.map((t) => t.symbol), ['005930']);
+  assert.deepEqual(failed, [['US']]);
+  // 옵션 없이도 예전처럼 국내만 돌려준다.
+  assert.equal((await kisAdapter.getTradeHistory!('12345678-01', range, { forceRefresh: true })).length, 1);
+
+  handlers[OVERSEAS_CCNL] = () => ({ body: ok({ output: [] }) });
+  await kisAdapter.getTradeHistory!('12345678-01', range, { forceRefresh: true, onFailedMarkets });
+  assert.equal(failed.length, 1);
 });
 
 test('KIS 권리현황(배당 원천): 연속조회 끝까지, CTRGA011R', async () => {

@@ -179,6 +179,18 @@ export interface TradeRecord {
   tax: number | null;
   /** Execution date, YYYY-MM-DD (day granularity — good enough for monthly aggregation). */
   executedAt: string;
+  /**
+   * Settlement date (YYYY-MM-DD) exactly as the broker's trade response states it. Never estimated: null or absent when the broker doesn't report one.
+   * Currently filled by Toss only (`execution.settlementDate`, Korean time; may still be an expected date).
+   * / 결제일 — 증권사 매매내역 응답에 있는 값 그대로이며 추정하지 않는다. 없으면 null이거나 항목이 없다. 지금은 토스만 채운다(한국 날짜, 결제 전이면 예정일).
+   */
+  settlementDate?: string | null;
+  /**
+   * Time of the fill exactly as the broker's trade response states it: ISO 8601 with a UTC offset (for an order filled in parts, the last fill). Null or absent when not reported.
+   * Currently filled by Toss only (`execution.filledAt`, `+09:00`). `executedAt` stays the calendar date in the broker's own time zone.
+   * / 체결 시각 — 증권사 매매내역 응답에 있는 값 그대로(시차가 붙은 ISO 8601, 나눠 체결됐으면 마지막 체결). 없으면 null이거나 항목이 없다. 지금은 토스만 채운다.
+   */
+  filledAt?: string | null;
 }
 
 /**
@@ -189,6 +201,16 @@ export interface TradeRecord {
 export interface FetchOpts {
   /** Bypasses the response cache (see `withCache`) and re-fetches from the broker. / 응답 캐시를 건너뛰고 새로 받는다. */
   forceRefresh?: boolean;
+}
+
+/**
+ * Options for `BrokerAdapter.getTradeHistory`: the common fetch options plus a partial-result callback.
+ *
+ * 매매내역 조회 옵션.
+ */
+export interface TradeHistoryOpts extends FetchOpts {
+  /** Called when some markets could not be fetched, with their codes (e.g. `['US']`). / 일부 시장을 못 받았을 때 그 시장 코드로 부른다. */
+  onFailedMarkets?: (markets: string[]) => void;
 }
 
 /**
@@ -218,10 +240,15 @@ export interface BrokerAdapter {
   getPortfolio(accountId: string, opts?: FetchOpts): Promise<PortfolioOverview>;
   /** Not every broker's Open API publishes this — omit when it doesn't. */
   getExchangeRate?(baseCurrency: string, quoteCurrency: string, opts?: FetchOpts): Promise<ExchangeRate>;
-  /** Not every broker's Open API publishes this — omit when it doesn't. `from`/`to` are inclusive YYYY-MM-DD. */
+  /** Not every broker's Open API publishes this — omit when it doesn't. `from`/`to` are inclusive YYYY-MM-DD.
+   *  `onFailedMarkets`: called at most once, before the promise resolves, when only some markets could be fetched
+   *  (e.g. `['US']`) — the returned list is then missing those markets' trades. Never called for a complete result.
+   *
+   *  `onFailedMarkets`: 일부 시장만 실패해 그 시장의 체결이 빠진 부분 결과일 때, 결과를 돌려주기 전에 한 번 부른다(예: `['US']`).
+   *  다 받았으면 부르지 않는다. */
   getTradeHistory?(
     accountId: string,
     range: { from: string; to: string },
-    opts?: FetchOpts
+    opts?: TradeHistoryOpts
   ): Promise<TradeRecord[]>;
 }

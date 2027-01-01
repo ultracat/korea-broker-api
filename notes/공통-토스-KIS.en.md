@@ -73,6 +73,7 @@ Put new functions in the right file and don't touch the entry files (`export *` 
   The error is a plain `Error`, not `KisApiError` (`isBrokerApiError` doesn't match it).
   - **The stock balance (`TTTC8434R`) has continuation too** (`CTX_AREA_FK100/NK100` + `tr_cont` M/F → next request `N`, official spec and examples) — it used to fetch only the first page, so in accounts
     with many holdings the missing ones could look "sold". It now pages to the end and uses the summary (`output2`) from the first page.
+    A stock fully sold that day can remain with `hldg_qty` 0 — it is left out of the positions (totals and cash come from `output2`, so they don't change).
   - Market holidays (`CTCA0903R`): caching a partially fetched range as today's would leave those dates "unknown" for a day — on the cap or a repeated key it throws **without writing the cache**.
   - Dividend schedule (`HHKDB669102C0`) responses carry no continuation key (only the request CTS), so repeats can't be detected — it throws at a 10-page cap (shorten the period or pass a symbol).
 
@@ -85,5 +86,5 @@ Put new functions in the right file and don't touch the entry files (`export *` 
   `frcr_evlu_amt2`, `evlu_pfls_amt2`, `evlu_pfls_rt1`); `frcr_dncl_amt_2` in output2's USD row is the dollar cash. `TTTS3012R` (balance) has no cash, so it isn't used.
 - Executions: order/execution history (`TTTS3035R`, `PDNO=%`, `CCLD_NCCS_DVSN=01` executed only, `FK200/NK200` continuation, 1 tps). Dates are the local order date. id is `ovrs-{ord_dt}-{odno}` (so it doesn't collide with domestic).
 - `kisAdapter` calls it **independently** of domestic — if overseas fails, domestic holdings and trade history are unaffected (warning log only). If there are overseas holdings, `totalXxxUsd` is filled in; otherwise null.
-  If the overseas balance fails, `failedMarkets: ['US']` is set. Trade history is a `TradeRecord[]`, which can't flag a partial result, so it returns domestic only (warning log).
+  If the overseas balance fails, `failedMarkets: ['US']` is set. Trade history (a `TradeRecord[]`) returns domestic only and reports it through the `onFailedMarkets(['US'])` option (plus a warning log).
 - There is no account-based API for overseas dividends.
