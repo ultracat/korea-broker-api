@@ -271,7 +271,8 @@ async function fetchKisOverseasPeriodRightsFor(
 
 /** 종목 → 맞는 상품유형코드(못 찾았으면 null). 종목의 거래소를 모르므로 512→513→529 순서로 찾아 저장한다. */
 interface StoredOverseasProductTypes {
-  [symbol: string]: { code: string | null; checkedOn: string };
+  /** `from` — 못 찾았을 때 물어본 기간의 시작일(0.7.2부터). 없으면 기간을 모르는 옛 기록이라 다시 찾는다. */
+  [symbol: string]: { code: string | null; checkedOn: string; from?: string };
 }
 const productTypeStore = () =>
   brokerDeps().cacheStore<StoredOverseasProductTypes>('kis-overseas-product-types.json', {}) /* 다시 받으면 되는 캐시 — 손상되면 격리 후 비운 채로(jsonStore.ts) */;
@@ -283,25 +284,26 @@ const PRODUCT_TYPE_MISS_RETRY_DAYS = 7;
  * type code is unknown, so it tries 512, 513, 529 and remembers the one that returns rows in the cache store. A remembered code that returns
  * no rows triggers a search with the other codes (the symbol may have moved exchanges); if none returns rows either, the remembered code is
  * kept and `[]` is returned, so the next call queries again. Only a symbol with no remembered code and no match is recorded as a miss and
- * returns `[]` without retrying for 7 days. Throws at the page cap or on a repeated continuation key.
+ * returns `[]` without retrying for 7 days, unless a later call asks for an earlier `from` than the one that missed. Throws at the page cap or on a repeated continuation key.
  *
  * 한 미국 종목의 배당 권리(`from`~`to`, 현지 기준일) — 저장된 상품유형코드가 있으면 그것으로, 없으면 512→513→529 순서로
  * 결과가 나오는 코드를 찾아 캐시 저장소에 저장한다. 저장된 코드로 0건이면(거래소 이전 등) 다른 코드로 다시 찾고,
  * 그래도 0건이면 저장된 코드를 그대로 두고 빈 배열을 돌려준다(그 기간에 배당이 없었을 뿐일 수 있어 다음 호출도 다시 조회한다).
- * 저장된 코드가 없는데 어느 코드로도 없던 종목만 "못 찾음"으로 기록해 7일 동안 다시 찾지 않고 빈 배열을 돌려준다.
+ * 저장된 코드가 없는데 어느 코드로도 없던 종목만 "못 찾음"으로 기록해 7일 동안 다시 찾지 않고 빈 배열을 돌려준다 — 단 그때보다
+ * 이른 `from`을 물으면 다시 찾는다(짧은 기간에 배당이 없었을 뿐일 수 있다).
  */
 export async function fetchKisOverseasDividendRights(symbol: string, from: string, to: string): Promise<KisOverseasPeriodRight[]> {
   const today = kstToday();
   const saved = productTypeStore().read()[symbol];
   const remember = (code: string | null) => {
     const store = productTypeStore();
-    store.write({ ...store.read(), [symbol]: { code, checkedOn: today } });
+    store.write({ ...store.read(), [symbol]: { code, checkedOn: today, ...(code === null ? { from } : {}) } });
   };
 
   if (saved?.code) {
     const rows = await fetchKisOverseasPeriodRightsFor(symbol, saved.code, from, to);
     if (rows.length) return rows;
-  } else if (saved && Date.parse(today) - Date.parse(saved.checkedOn) < PRODUCT_TYPE_MISS_RETRY_DAYS * 864e5) {
+  } else if (saved?.from && from >= saved.from && Date.parse(today) - Date.parse(saved.checkedOn) < PRODUCT_TYPE_MISS_RETRY_DAYS * 864e5) {
     return [];
   }
   for (const code of US_PRODUCT_TYPE_CODES) {
