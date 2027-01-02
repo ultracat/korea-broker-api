@@ -4,6 +4,10 @@
 
 This package follows [Semantic Versioning](https://semver.org/). While on 0.x, a minor version may contain breaking changes.
 
+## Unreleased
+
+- Fixed: `fetchKisOverseasDividendRights` — after finding no dividends in a short period, it returned an empty list for 7 days even when asked for a longer one
+
 ## 0.7.1 — 2027-01-02
 
 - Fixed: rate limiting — a call already waiting for its turn ignored a longer wait set in the meantime (limit exceeded, few requests left)
